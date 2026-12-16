@@ -1,4 +1,4 @@
-//! Fixed native diagnostics only. No untrusted executable or mount operation.
+//! Fixed native diagnostics only. No untrusted executable; fixed private mount diagnostic only.
 use std::io;
 use crate::host::ProbeOutcome;
 
@@ -37,8 +37,8 @@ mod linux {
     fn ns(name: &str) -> io::Result<std::path::PathBuf> { fs::read_link(format!("/proc/self/ns/{name}")) }
     fn ids() -> io::Result<Vec<std::path::PathBuf>> { ["user","mnt","pid"].iter().map(|name| ns(name)).collect() }
     fn denied(e: &io::Error) -> bool { matches!(e.raw_os_error(), Some(1|13|22|28|38|87)) }
-    fn unavailable(e: io::Error) -> io::Result<ProbeOutcome> {
-        if denied(&e) { eprintln!("native mapping probe unavailable: {e}"); Ok(ProbeOutcome::Unavailable) } else { Err(e) }
+    fn unavailable(stage: &str, e: io::Error) -> io::Result<ProbeOutcome> {
+        if denied(&e) { eprintln!("native mapping probe unavailable at {stage}: {e}"); Ok(ProbeOutcome::Unavailable) } else { Err(e) }
     }
     pub fn parent() -> io::Result<ProbeOutcome> {
         let before = ids()?;
@@ -59,13 +59,13 @@ mod linux {
         }
         let before = ids()?;
         // SAFETY: Linux ABI; no pointers. This process is disposable.
-        if unsafe { unshare(NEWUSER) } != 0 { return unavailable(io::Error::last_os_error()); }
+        if unsafe { unshare(NEWUSER) } != 0 { return unavailable("unshare-user",io::Error::last_os_error()); }
         for (path, data) in [
             ("/proc/self/setgroups", "deny\n".to_owned()),
             ("/proc/self/uid_map", format!("0 {uid} 1\n")),
             ("/proc/self/gid_map", format!("0 {gid} 1\n")),
         ] {
-            if let Err(e) = fs::write(path, data) { return unavailable(e); }
+            if let Err(e) = fs::write(path, data) { return unavailable(path,e); }
         }
         if !single_id_map(&fs::read_to_string("/proc/self/uid_map")?, uid)
             || !single_id_map(&fs::read_to_string("/proc/self/gid_map")?, gid)
@@ -73,13 +73,15 @@ mod linux {
             || unsafe { getuid() != 0 || getgid() != 0 } || ns("user")? == before[0] {
             return Err(io::Error::other("mapping verification failed"));
         }
-        if unsafe { unshare(NEWNS | NEWPID) } != 0 { return unavailable(io::Error::last_os_error()); }
+        if unsafe { unshare(NEWNS | NEWPID) } != 0 { return unavailable("unshare-mount-pid",io::Error::last_os_error()); }
         if ns("mnt")? == before[1] || ns("pid")? != before[2] {
             return Err(io::Error::other("mount/PID namespace handshake failed"));
         }
+        if let Err(e)=crate::hardening::make_private(){return unavailable("private-mount-propagation",e);}
         let previous = before[2].to_str().ok_or_else(|| io::Error::other("invalid PID namespace identity"))?;
         let status = Command::new(std::env::current_exe()?).arg("--internal-pid-probe").arg(previous).env_clear().status()?;
         if !status.success() { return Err(io::Error::other("PID 1 privilege probe failed")); }
+        if let Err(e)=crate::hardening::empty_root_probe(){return unavailable("empty-root-switch",e);}
         println!("MAPPED_IDS_AND_NAMESPACES: single UID/GID map, new mount namespace, child PID 1");
         Ok(ProbeOutcome::Changed)
     }
@@ -92,6 +94,7 @@ mod linux {
         if unsafe { prctl(38, 1 as c_ulong, 0 as c_ulong, 0 as c_ulong, 0 as c_ulong) } != 0 {
             return Err(io::Error::last_os_error());
         }
+        crate::hardening::drop_bounding()?;
         let mut header = CapHeader { version: 0x20080522, pid: 0 };
         let caps = [CapData { effective:0,permitted:0,inheritable:0 };2];
         if unsafe { capset(&mut header, caps.as_ptr()) } != 0 { return Err(io::Error::last_os_error()); }

@@ -2,6 +2,7 @@
 pub mod isolation;
 pub mod host;
 pub mod native;
+pub mod hardening;
 pub mod rootfs;
 pub mod cgroup;
 use std::path::Path;

@@ -1,6 +1,6 @@
 use container_omega::{namespace_visibility, run, Spec};
 use container_omega::host::{self, ProbeOutcome};
-use container_omega::native;
+use container_omega::{native,hardening};
 use container_omega::isolation::{IsolationPlan, Limits, Rootfs};
 
 fn execute(args: Vec<String>) -> Result<(), &'static str> {
@@ -29,7 +29,7 @@ fn execute(args: Vec<String>) -> Result<(), &'static str> {
             println!("No process started. Isolation not implemented.");
             Ok(())
         }
-        _ => Err("usage: container-omega probe | namespace-check | mapped-check | isolation-plan ID ROOTFS MEMORY_BYTES PIDS /PROGRAM [ARGS] | plan ID /PROGRAM [ARGS] | run ID /PROGRAM [ARGS]"),
+        _ => Err("usage: container-omega probe | namespace-check | mapped-check | policy-check | isolation-plan ID ROOTFS MEMORY_BYTES PIDS /PROGRAM [ARGS] | plan ID /PROGRAM [ARGS] | run ID /PROGRAM [ARGS]"),
     }
 }
 fn probe_exit(result: std::io::Result<ProbeOutcome>) -> std::process::ExitCode {
@@ -41,6 +41,12 @@ fn probe_exit(result: std::io::Result<ProbeOutcome>) -> std::process::ExitCode {
 }
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.len() == 1 && args[0] == "--internal-policy-probe" {
+        return probe_exit(hardening::fixed_policy_probe());
+    }
+    if args.len() == 1 && args[0] == "policy-check" {
+        return probe_exit(hardening::policy_parent());
+    }
     if args.len() == 1 && args[0] == "--internal-mapped-probe" {
         return probe_exit(native::mapped_probe_child());
     }

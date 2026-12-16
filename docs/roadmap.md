@@ -1,6 +1,6 @@
 # 100-phase roadmap
 
-Wave 01 phases 1–6 and Wave 02 phases 7–10 verified at prototype/diagnostic scope. Wave 03 proposes partial phases 11–14, 17, 19, 22–23, 26–28; no runtime containment acceptance. Native tests pending. At most two parallel engineering tasks; no unauthorized spending or merges.
+Wave 01 phases 1–6 and Wave 02 phases 7–10 verified at prototype/diagnostic scope. Wave 03 phase 026 accepted for x86_64 descriptor-relative rootfs resolution, not root switch. Wave 04 extends partial phases 11–14, 17, 19, 22–25, 27–29; CI pending. No runtime containment acceptance. At most two parallel engineering tasks; no unauthorized spending or merges.
 
 ## Foundation
 - [x] 001 Repository structure
@@ -32,7 +32,7 @@ Wave 01 phases 1–6 and Wave 02 phases 7–10 verified at prototype/diagnostic 
 - [ ] 023 No-new-privileges
 - [ ] 024 Seccomp policy
 - [ ] 025 Mount propagation
-- [ ] 026 Rootfs path resolution
+- [x] 026 Rootfs path resolution (Linux x86_64 directory descriptor scope)
 - [ ] 027 Rootless configuration
 - [ ] 028 Resource limits
 - [ ] 029 Adversarial tests
