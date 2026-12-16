@@ -1,14 +1,14 @@
 # 100-phase roadmap
 
-Planned, not completed. Wave 01 proposes phases 1–6; acceptance remains pending actual CI evidence. At most two parallel engineering tasks; no unauthorized spending or merges.
+Wave 01 phases 1–6 verified at f91afc4f by both CI job logs. Wave 02 proposes diagnostic/API/evidence foundations (7–10), partial namespace, rootfs and resource-limit contracts; no runtime isolation acceptance. New checks pending actual evidence. At most two parallel engineering tasks; no unauthorized spending or merges.
 
 ## Foundation
-- [ ] 001 Repository structure
-- [ ] 002 Runtime contract
-- [ ] 003 CLI probe
-- [ ] 004 Specification validation
-- [ ] 005 Lifecycle model
-- [ ] 006 Fail-closed run gate
+- [x] 001 Repository structure
+- [x] 002 Runtime contract
+- [x] 003 CLI probe
+- [x] 004 Specification validation
+- [x] 005 Lifecycle model
+- [x] 006 Fail-closed run gate
 - [ ] 007 Kernel compatibility probe
 - [ ] 008 Native API boundary
 - [ ] 009 Error model

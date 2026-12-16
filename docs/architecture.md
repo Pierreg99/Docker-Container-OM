@@ -23,3 +23,7 @@ Run identical workloads under matching kernel, filesystem, hardware, cgroup conf
 
 ## Rollback
 All work is on a draft branch. Do not merge until required tests and independent review succeed.
+
+
+## ADR-002: staged isolation (Wave 02)
+Start with a fixed disposable process invoking Linux unshare for user+UTS only, comparing both identities and the parent identities. No arbitrary workload, UID map, mount or hostname mutation. Failure/denial is explicit, never a privileged fallback. cgroup visibility is not delegation. Rootfs strings are checked lexically only; a future mount backend must use kernel-resolved descriptor-relative paths, reject symlink/mount escape, isolate mount propagation, and verify privilege drop before permitting execution. The next acceptance gate is a real rootless UID/GID mapping handshake and mount/PID isolation in a dedicated permitted environment. Windows/macOS remain diagnostic/contracts only.

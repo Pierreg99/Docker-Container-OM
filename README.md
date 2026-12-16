@@ -4,24 +4,26 @@
 
 **Independent container engineering / Eigenständige Container-Engine**
 
-[Architecture](docs/architecture.md) · [Roadmap](docs/roadmap.md) · [Evidence](docs/evidence.md)
+[Explore architecture](docs/architecture.md) · [100-phase roadmap](docs/roadmap.md) · [Verified evidence](docs/evidence.md) · [Masterclass DE](docs/masterclass-de.md) · [Masterclass EN](docs/masterclass-en.md) · [Agent profiles](docs/agents.md)
 
-> Wave 01 is an executable CLI and runtime-contract prototype, not an isolation runtime. Do not use it to run untrusted workloads.
+<p align="center"><img src="docs/assets/runtime.svg" alt="Runtime contracts, native diagnostic, and disabled workload execution" width="700"></p>
+
+> Wave 02 adds a bounded native diagnostic and isolation planning. Not a usable isolation runtime. Do not execute untrusted workloads.
 
 ## Quick start
-
-Requires stable Rust (1.85+). No Docker, Podman, containerd, runc or external crates.
+Requires Rust 1.85+. No Docker, Podman, containerd, runc or external Rust crates.
 
 ```sh
 cargo test --locked
 cargo run --locked -- probe
-cargo run --locked -- plan demo /bin/echo hello
+cargo run --locked -- namespace-check
+cargo run --locked -- isolation-plan demo /rootfs/demo 134217728 64 /bin/echo hello
 ```
 
-`probe` reports namespace-handle visibility, not isolation availability. `plan` validates an in-memory execution specification; `run` is deliberately refused until native isolation is proven.
+Namespace-check: exit 0 = user and UTS identities changed in fixed child, parent unchanged; exit 77 = unavailable; exit 1 = failure. Cgroup visibility does not prove delegation. Rootfs planning is lexical only. `run` deliberately refuses all workloads.
 
 ## Target
 Linux namespaces, cgroup v2, mount isolation, OCI interoperability, image/layer store, registry, build engine, networking, volumes, rootless security, daemon/API, CLI/SDK, multiplatform Studio. Windows/macOS target Linux containers through separately verified VM adapters.
 
 ## Status / Stand
-Runtime contracts and a CLI are proposed. Native isolation, networking, image execution, VM integration and production security are **not implemented**. Keine Produktionsfreigabe. No automatic merge.
+Wave 01: 10 tests verified in both CI runs. Wave 02: 22 unit tests defined, new evidence pending. Native workload isolation, networking, image execution, VM integration and production security **not implemented**. Keine Produktionsfreigabe. No automatic merge.

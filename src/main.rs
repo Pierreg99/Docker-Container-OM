@@ -1,12 +1,24 @@
 use container_omega::{namespace_visibility, run, Spec};
+use container_omega::host::{self, ProbeOutcome};
+use container_omega::isolation::{IsolationPlan, Limits, Rootfs};
+
 fn execute(args: Vec<String>) -> Result<(), &'static str> {
     match args.first().map(String::as_str) {
         Some("probe") if args.len() == 1 => {
             println!("platform: {}", std::env::consts::OS);
-            for (name, visible) in namespace_visibility() {
-                println!("{name}: handle visible={visible}");
-            }
+            for (name, visible) in namespace_visibility() { println!("{name}: handle visible={visible}"); }
+            match host::self_cgroup() { Ok(p) => println!("unified cgroup: {p:?}"), Err(e) => println!("unified cgroup unavailable: {e}") }
+            match host::cgroup_controllers() { Ok(c) => println!("cgroup controllers (visibility only): {:?}", c.trim()), Err(e) => println!("cgroup controllers unavailable: {e}") }
             println!("isolation execution: unsupported");
+            Ok(())
+        }
+        Some("isolation-plan") if args.len() >= 6 => {
+            let spec = Spec::new(&args[1], args[5..].to_vec())?;
+            let rootfs = Rootfs::new(&args[2])?;
+            let limits = Limits::new(args[3].parse().map_err(|_| "invalid memory bytes")?, args[4].parse().map_err(|_| "invalid PID limit")?)?;
+            let p = IsolationPlan::new(spec, rootfs, limits)?;
+            println!("Validated isolation plan: id={:?}, rootfs={:?}, memory={}, pids={}", p.id(), p.rootfs().as_str(), p.limits().memory_bytes(), p.limits().pids());
+            println!("Lexical planning only; no mount or process started.");
             Ok(())
         }
         Some("plan" | "run") if args.len() >= 3 => {
@@ -16,11 +28,31 @@ fn execute(args: Vec<String>) -> Result<(), &'static str> {
             println!("No process started. Isolation not implemented.");
             Ok(())
         }
-        _ => Err("usage: container-omega probe | plan ID /absolute/program [ARGS] | run ID /absolute/program [ARGS]"),
+        _ => Err("usage: container-omega probe | namespace-check | isolation-plan ID ROOTFS MEMORY_BYTES PIDS /PROGRAM [ARGS] | plan ID /PROGRAM [ARGS] | run ID /PROGRAM [ARGS]"),
+    }
+}
+fn probe_exit(result: std::io::Result<ProbeOutcome>) -> std::process::ExitCode {
+    match result {
+        Ok(ProbeOutcome::Changed) => std::process::ExitCode::SUCCESS,
+        Ok(ProbeOutcome::Unavailable) => std::process::ExitCode::from(77),
+        Err(e) => { eprintln!("namespace diagnostic failed: {e}"); std::process::ExitCode::FAILURE }
     }
 }
 fn main() -> std::process::ExitCode {
-    match execute(std::env::args().skip(1).collect()) {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.len() == 1 && args[0] == "--internal-namespace-probe" {
+        return probe_exit(host::disposable_namespace_probe());
+    }
+    if args.len() == 1 && args[0] == "namespace-check" {
+        let result = host::namespace_probe_process();
+        match &result {
+            Ok(ProbeOutcome::Changed) => println!("NAMESPACE_CHANGED: user+uts, parent unchanged"),
+            Ok(ProbeOutcome::Unavailable) => println!("NAMESPACE_UNAVAILABLE: no isolation claim"),
+            Err(_) => {}
+        }
+        return probe_exit(result);
+    }
+    match execute(args) {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(e) => { eprintln!("{e}"); std::process::ExitCode::FAILURE }
     }

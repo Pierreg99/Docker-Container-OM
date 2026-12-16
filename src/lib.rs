@@ -1,4 +1,6 @@
-//! Independent runtime contracts; no workload execution in Wave 01.
+//! Independent runtime contracts; arbitrary workload execution remains disabled.
+pub mod isolation;
+pub mod host;
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
