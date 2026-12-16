@@ -1,5 +1,6 @@
 use container_omega::{namespace_visibility, run, Spec};
 use container_omega::host::{self, ProbeOutcome};
+use container_omega::native;
 use container_omega::isolation::{IsolationPlan, Limits, Rootfs};
 
 fn execute(args: Vec<String>) -> Result<(), &'static str> {
@@ -28,7 +29,7 @@ fn execute(args: Vec<String>) -> Result<(), &'static str> {
             println!("No process started. Isolation not implemented.");
             Ok(())
         }
-        _ => Err("usage: container-omega probe | namespace-check | isolation-plan ID ROOTFS MEMORY_BYTES PIDS /PROGRAM [ARGS] | plan ID /PROGRAM [ARGS] | run ID /PROGRAM [ARGS]"),
+        _ => Err("usage: container-omega probe | namespace-check | mapped-check | isolation-plan ID ROOTFS MEMORY_BYTES PIDS /PROGRAM [ARGS] | plan ID /PROGRAM [ARGS] | run ID /PROGRAM [ARGS]"),
     }
 }
 fn probe_exit(result: std::io::Result<ProbeOutcome>) -> std::process::ExitCode {
@@ -40,6 +41,21 @@ fn probe_exit(result: std::io::Result<ProbeOutcome>) -> std::process::ExitCode {
 }
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.len() == 1 && args[0] == "--internal-mapped-probe" {
+        return probe_exit(native::mapped_probe_child());
+    }
+    if args.len() == 2 && args[0] == "--internal-pid-probe" {
+        return probe_exit(native::pid_probe_child(&args[1]));
+    }
+    if args.len() == 1 && args[0] == "mapped-check" {
+        let result = native::mapped_probe_process();
+        match &result {
+            Ok(ProbeOutcome::Changed) => println!("MAPPED_PROBE_CHANGED: outer parent unchanged"),
+            Ok(ProbeOutcome::Unavailable) => println!("MAPPED_PROBE_UNAVAILABLE: no native acceptance"),
+            Err(_) => {}
+        }
+        return probe_exit(result);
+    }
     if args.len() == 1 && args[0] == "--internal-namespace-probe" {
         return probe_exit(host::disposable_namespace_probe());
     }

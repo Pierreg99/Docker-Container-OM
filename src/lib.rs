@@ -1,6 +1,9 @@
 //! Independent runtime contracts; arbitrary workload execution remains disabled.
 pub mod isolation;
 pub mod host;
+pub mod native;
+pub mod rootfs;
+pub mod cgroup;
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

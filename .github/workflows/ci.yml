@@ -28,6 +28,20 @@ jobs:
                 echo "::warning::Native namespace creation unavailable; not verified" ;;
             *) exit 1 ;;
           esac
+      - name: Mapped namespace and privilege diagnostic
+        shell: bash
+        run: |
+          rc=0
+          output=$(target/debug/container-omega mapped-check 2>&1) || rc=$?
+          printf '%s\n' "$output"
+          case "$rc" in
+            0) grep -Fx 'PID1_RESTRICTED: no_new_privs=1, effective/permitted/inheritable capabilities=0' <<< "$output"
+               grep -Fx 'MAPPED_IDS_AND_NAMESPACES: single UID/GID map, new mount namespace, child PID 1' <<< "$output"
+               grep -Fx 'MAPPED_PROBE_CHANGED: outer parent unchanged' <<< "$output" ;;
+            77) grep -Fx 'MAPPED_PROBE_UNAVAILABLE: no native acceptance' <<< "$output"
+                echo "::warning::Mapped namespace diagnostic unavailable; not verified" ;;
+            *) exit 1 ;;
+          esac
       - name: Confirm workload execution fails closed
         shell: bash
         run: |
